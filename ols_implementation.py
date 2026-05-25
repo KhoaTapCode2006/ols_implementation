@@ -315,7 +315,7 @@ def run_tests_model_metrics():
     RSS_np = np.sum((y - y_hat_np)**2)
     sigma2_hat_np = RSS_np / (n - p - 1)
 
-    print("\Kiểm thử hàm model_metrics")
+    print("Kiểm thử hàm model_metrics")
     reg = LinearRegression().fit(X_features, y)
     y_hat_sklearn = reg.predict(X_features)
     
@@ -332,7 +332,7 @@ def run_tests_model_metrics():
     print(json.dumps(metrics, indent=4))
     print("="*75)
 
-    print("\Kiểm thử hàm coef_inference")
+    print("Kiểm thử hàm coef_inference")
     df_result = coef_inference(X, y, beta_hat_np, sigma2_hat_np)
     
     assert np.allclose(df_result['Sai số chuẩn'].values, np.round(expected_se:=np.sqrt(sigma2_hat_np * np.diag(np.linalg.pinv(X.T @ X))), 4)), "Lỗi: Sai số chuẩn sai!"
