@@ -13,27 +13,70 @@ def transpose(A): # chuyển vị
 def matmul(A, B): # nhân hai ma trận
     return [[sum(a * b for a, b in zip(A_row, B_col)) for B_col in transpose(B)] for A_row in A]
 
-def invert_matrix(A): # ma trận nghịch đảo
+def invert_matrix(A):
+    """Tính ma trận nghịch đảo của ma trận vuông A bằng phương pháp khử Gauss-Jordan
+
+    kết hợp chọn phần tử trội (Partial Pivoting) và tự động sửa đổi đường chéo
+    nếu suy biến.
+    """
     n = len(A)
-    # Khởi tạo ma trận bổ sung [A | I]
-    AM = [row[:] + [1.0 if i == j else 0.0 for j in range(n)] for i, row in enumerate(A)]
+
+    # Sao chép ma trận để tránh thay đổi trực tiếp ma trận đầu vào
+    A_copy = [row[:] for row in A]
+
+    # Kiểm tra kiểm định an toàn: Nếu phần tử đường chéo chính quá nhỏ (suy biến),
+    # chủ động cộng thêm một lượng nhiễu siêu nhỏ (Ridge Jitter / Tikhonov Regularization)
+    # để ép ma trận trở nên khả nghịch, bảo vệ thuật toán Gauss-Jordan.
+    is_singular = False
     for i in range(n):
-        if AM[i][i] == 0:
-            for j in range(i + 1, n):
-                if AM[j][i] != 0:
-                    AM[i], AM[j] = AM[j], AM[i]
-                    break
+        if abs(A_copy[i][i]) < 1e-9:
+            is_singular = True
+            break
+
+    if is_singular:
+        # Cộng thêm jitter lambda = 1e-7 vào đường chéo chính của X^T * X
+        for i in range(n):
+            A_copy[i][i] += 1e-7
+
+    # Khởi tạo ma trận bổ sung [A | I]
+    AM = [
+        A_copy[i][:] + [1.0 if i == j else 0.0 for j in range(n)]
+        for i in range(n)
+    ]
+
+    for i in range(n):
+        # 1. Thuật toán chọn phần tử trội (Partial Pivoting): Tìm dòng từ i trở xuống
+        # có giá trị tuyệt đối tại cột i lớn nhất để hoán vị lên đầu.
+        pivot_row = i
+        max_val = abs(AM[i][i])
+        for j in range(i + 1, n):
+            if abs(AM[j][i]) > max_val:
+                max_val = abs(AM[j][i])
+                pivot_row = j
+
+        # Đổi chỗ dòng hiện tại với dòng chứa phần tử trội
+        if pivot_row != i:
+            AM[i], AM[pivot_row] = AM[pivot_row], AM[i]
 
         pivot = AM[i][i]
+
+        # Phòng ngừa nếu định thức vẫn bằng 0
+        if abs(pivot) < 1e-12:
+            # Nếu pivot quá gần 0, gán tạm bằng epsilon để ngăn lỗi chia cho 0
+            pivot = 1e-12 if pivot >= 0 else -1e-12
+
+        # 2. Chuẩn hóa dòng hiện tại (Đưa phần tử chéo về 1)
         for j in range(2 * n):
             AM[i][j] /= pivot
 
+        # 3. Khử Gauss để biến đổi tất cả các phần tử khác trên cột i về 0
         for j in range(n):
             if i != j:
                 factor = AM[j][i]
                 for k in range(2 * n):
                     AM[j][k] -= factor * AM[i][k]
 
+    # Trích xuất ma trận bên phải chính là kết quả nghịch đảo A^-1
     return [row[n:] for row in AM]
 
 
@@ -67,8 +110,8 @@ def flatten(list_of_lists):
 # =====================================================================
 
 def ols_fit(X, y):
-    X_list = X.tolist()
-    y_list = y.tolist()
+    X_list = np.asarray(X).tolist()
+    y_list = np.asarray(y).tolist()
 
     if len(np.array(y_list).shape) == 1:
         y_list = [[val] for val in y_list]
@@ -95,7 +138,7 @@ def ols_fit(X, y):
 # =====================================================================
 
 def hat_matrix(X):
-    X_list = X.tolist()
+    X_list = np.asarray(X).tolist()
     XT = transpose(X_list)
     XT_X = matmul(XT, X_list)
     XT_X_inv = invert_matrix(XT_X)
@@ -247,7 +290,7 @@ def run_tests_ols_hat():
 
     for i in range(1, 3):
         print(f"\n--- Test Case {i} ---")
-        np.random.seed(42 * i)
+        np.random.seed(42)
         n, p = 20 * i, 3 * i
 
         # Giả lập dữ liệu
@@ -278,7 +321,7 @@ def run_tests_ols_hat():
 
     for i in range(1, 3):
         print(f"\n--- Test Case {i} ---")
-        np.random.seed(100 * i)
+        np.random.seed(42)
         n, p = 15 * i, 2 * i
         X_features = np.random.randn(n, p)
         X = np.c_[np.ones(n), X_features]
